@@ -1,0 +1,77 @@
+services:
+  redis:
+    image: redis:8-alpine
+    container_name: sentinel_redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: sentinel_postgres
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel_dev_password
+      POSTGRES_DB: sentinel_db
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  target_app:
+    build: ./target_app
+    container_name: sentinel_target_app
+
+  backend:
+    build: ./backend
+    container_name: sentinel_backend
+    ports:
+      - "80:8000"
+      - "8000:8000"
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      STREAM_NAME: sentinel:logs
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: qwen3.5:2b
+      TARGET_APP_URL: http://target_app:5000
+      POSTGRES_DSN: postgresql://sentinel:sentinel_dev_password@postgres:5432/sentinel_db
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      target_app:
+        condition: service_started
+    volumes:
+      - ./backend:/app
+      - ./frontend:/frontend:ro
+
+  ml_worker:
+    build: ./ml_worker
+    container_name: sentinel_ml_worker
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      STREAM_NAME: sentinel:logs
+      POSTGRES_DSN: postgresql://sentinel:sentinel_dev_password@postgres:5432/sentinel_db
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./ml_worker:/app
+
+volumes:
+  pgdata:

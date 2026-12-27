@@ -1,0 +1,14 @@
+{
+  "dataset_samples": 4800,
+  "test_samples": 1200,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1_score": 1.0,
+  "false_positive_rate": 0.0,
+  "confusion_matrix": {
+    "tn": 300,
+    "fp": 0,
+    "fn": 0,
+    "tp": 900
+  }
+}
