@@ -3,3 +3,8 @@ tunnel.log
 __pycache__/
 *.pyc
 .env
+
+tunnel.log
+__pycache__/
+*.pyc
+.env
